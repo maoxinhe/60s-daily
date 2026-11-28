@@ -12,6 +12,7 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 from datetime import datetime
 
 from PIL import Image, ImageDraw, ImageFont
@@ -45,10 +46,25 @@ def fetch(date=None):
     url = API
     if date:
         url += f"?date={date}"
-    raw = subprocess.run(
-        ["curl", "-sL", "--max-time", "30", url], capture_output=True, text=True
-    ).stdout
-    payload = json.loads(raw)
+    raw = ""
+    for _ in range(4):
+        raw = subprocess.run(
+            [
+                "curl", "-sL", "--max-time", "40",
+                "--retry", "2", "--retry-delay", "2",
+                "-H", "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+                "-H", "Accept: application/json",
+                url,
+            ],
+            capture_output=True, text=True,
+        ).stdout
+        try:
+            payload = json.loads(raw)
+            break
+        except json.JSONDecodeError:
+            time.sleep(3)
+    else:
+        sys.exit(f"接口返回非 JSON（前 120 字符）：{raw[:120]!r}")
     if payload.get("code") != 200:
         sys.exit(f"接口返回异常: {payload.get('message')}")
     return payload["data"]
