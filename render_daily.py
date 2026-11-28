@@ -9,7 +9,9 @@
 """
 
 import argparse
+import glob
 import json
+import os
 import sys
 import time
 import urllib.request
@@ -17,8 +19,7 @@ from datetime import datetime
 
 from PIL import Image, ImageDraw, ImageFont
 
-FONT_PATH = "/usr/share/fonts/opentype/noto/NotoSansCJK-{}.ttc"
-FONT_INDEX = 2  # Noto Sans CJK SC
+FONT_ROOTS = ["/usr/share/fonts", "/usr/local/share/fonts"]
 
 API = "https://api.camzy.uno/v2/60s"
 
@@ -36,8 +37,44 @@ CW = W - M * 2
 WEEK = ["日", "一", "二", "三", "四", "五", "六"]
 
 
+_FONT_CACHE = {}
+
+
+def _find_font(weight):
+    if weight in _FONT_CACHE:
+        return _FONT_CACHE[weight]
+    pats = [
+        f"**/NotoSansCJK*{weight}*.ttc",
+        f"**/NotoSansCJK*{weight}*.otf",
+        f"**/NotoSansSC*{weight}*.otf",
+        f"**/NotoSansCJK*{weight}*.ttf",
+    ]
+    fallback = []
+    for root in FONT_ROOTS:
+        for pat in pats:
+            hits = sorted(glob.glob(os.path.join(root, pat), recursive=True))
+            if hits:
+                _FONT_CACHE[weight] = hits[0]
+                return hits[0]
+    for root in FONT_ROOTS:
+        fallback += glob.glob(os.path.join(root, "**/*NotoSansCJK*.ttc"), recursive=True)
+        fallback += glob.glob(os.path.join(root, "**/*NotoSansCJK*.otf"), recursive=True)
+    if fallback:
+        _FONT_CACHE[weight] = sorted(fallback)[0]
+        return _FONT_CACHE[weight]
+    raise RuntimeError(
+        "找不到中文字体，请安装 fonts-noto-cjk：sudo apt-get install -y fonts-noto-cjk"
+    )
+
+
 def font(weight, size):
-    return ImageFont.truetype(FONT_PATH.format(weight), size, index=FONT_INDEX)
+    path = _find_font(weight)
+    for index in (2, 0):
+        try:
+            return ImageFont.truetype(path, size, index=index)
+        except OSError:
+            continue
+    raise RuntimeError(f"字体加载失败: {path}")
 
 
 def fetch(date=None):
