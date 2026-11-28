@@ -65,10 +65,7 @@ jobs:
           set -euo pipefail
           DATE=$(python -c "import json;print(json.load(open('meta.json'))['date'])")
           echo "发布日期: $DATE"
-          npx --yes wrangler@4 r2 object put "camzy-daily/daily/$DATE.png" \
-            --file=out.png --remote \
-            --content-type=image/png \
-            --cache-control="public, max-age=86400"
+          # 只保留当天一张，覆盖 latest.png
           npx --yes wrangler@4 r2 object put "camzy-daily/latest.png" \
             --file=out.png --remote \
             --content-type=image/png \
@@ -80,6 +77,5 @@ jobs:
           {
             echo "### 已发布 $DATE"
             echo ""
-            echo "- https://img.camzy.uno/daily/$DATE.png"
-            echo "- https://img.camzy.uno/latest.png"
+            echo "- https://img.camzy.uno/latest.png （$DATE）"
           } >> "$GITHUB_STEP_SUMMARY"

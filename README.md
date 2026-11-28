@@ -6,8 +6,7 @@
 
 ## 产物
 
-- `https://img.camzy.uno/daily/2026-11-28.png` 按日期归档
-- `https://img.camzy.uno/latest.png` 永远指向最新一张
+- `https://img.camzy.uno/latest.png` 当天长图，每天覆盖写，不归档历史
 
 ## 结构
 
