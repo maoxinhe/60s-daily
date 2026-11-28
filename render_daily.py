@@ -13,6 +13,8 @@ import json
 import subprocess
 import sys
 import time
+import urllib.request
+import http.client
 from datetime import datetime
 
 from PIL import Image, ImageDraw, ImageFont
@@ -43,31 +45,33 @@ def font(weight, size):
 
 
 def fetch(date=None):
-    url = API
-    if date:
-        url += f"?date={date}"
-    raw = ""
+    url = API + (f"?date={date}" if date else "")
+    last = None
     for _ in range(4):
-        raw = subprocess.run(
-            [
-                "curl", "-sL", "--max-time", "40",
-                "--retry", "2", "--retry-delay", "2",
-                "-H", "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
-                "-H", "Accept: application/json",
-                url,
-            ],
-            capture_output=True, text=True,
-        ).stdout
         try:
-            payload = json.loads(raw)
-            break
-        except json.JSONDecodeError:
+            req = urllib.request.Request(
+                url,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+                    "Accept": "application/json",
+                    "Accept-Encoding": "identity",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=40) as resp:
+                try:
+                    raw = resp.read()
+                except http.client.IncompleteRead as exc:
+                    raw = exc.partial
+            payload = json.loads(raw.decode("utf-8", "replace"))
+            if payload.get("code") != 200:
+                sys.exit(f"接口返回异常: {payload.get('message')}")
+            return payload["data"]
+        except SystemExit:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            last = exc
             time.sleep(3)
-    else:
-        sys.exit(f"接口返回非 JSON（前 120 字符）：{raw[:120]!r}")
-    if payload.get("code") != 200:
-        sys.exit(f"接口返回异常: {payload.get('message')}")
-    return payload["data"]
+    sys.exit(f"取数失败（{url}）：{last}")
 
 
 def wrap(text, f, max_w):
