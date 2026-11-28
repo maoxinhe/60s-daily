@@ -1,0 +1,20 @@
+{
+  "updated_at": "2026-11-28",
+  "default": "hypixel",
+  "servers": [
+    {
+      "id": "hypixel",
+      "title": "Hypixel",
+      "host": "mc.hypixel.net",
+      "port": 25565,
+      "note": "全球最大小游戏服"
+    },
+    {
+      "id": "pvpwars",
+      "title": "PVPWars",
+      "host": "mc.pvpwars.net",
+      "port": 25565,
+      "note": "示例：小游戏服"
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+name: mc-status
+
+on:
+  schedule:
+    # 每 10 分钟一轮（GitHub 最短间隔），相邻两轮之间卡片最多旧 10 分钟
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "只采集指定 id，逗号分隔，留空采全部"
+        required: false
+        default: ""
+      host:
+        description: "采集任意地址，如 mc.example.com[:端口]，填了会忽略 only"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mc-status
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 采集并上传
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          ONLY: ${{ github.event.inputs.only }}
+          HOST: ${{ github.event.inputs.host }}
+        run: |
+          set -euo pipefail
+          if [ -n "${HOST:-}" ]; then
+            python collect_mc.py --host "$HOST"
+          elif [ -n "${ONLY:-}" ]; then
+            python collect_mc.py --only "$ONLY"
+          else
+            python collect_mc.py
+          fi
+
+      - name: 摘要
+        if: always()
+        run: |
+          {
+            echo "### MC 状态采集"
+            echo ""
+            echo "- 时间：$(TZ=Asia/Shanghai date '+%F %H:%M')"
+            echo "- 查看：https://api.camzy.uno/mc/servers"
+          } >> "$GITHUB_STEP_SUMMARY"
