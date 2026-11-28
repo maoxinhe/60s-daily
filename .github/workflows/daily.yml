@@ -2,8 +2,8 @@ name: daily-image
 
 on:
   schedule:
-    # UTC 23:00 = 北京时间次日 07:00
-    - cron: "0 23 * * *"
+    # UTC 01:30 = 北京时间 09:30（上游日报最晚 10 点更新）
+    - cron: "30 1 * * *"
   workflow_dispatch:
     inputs:
       date:
@@ -44,6 +44,17 @@ jobs:
             python render_daily.py --date "$INPUT_DATE" --out out.png --meta meta.json
           else
             python render_daily.py --out out.png --meta meta.json
+          fi
+
+      - name: 校验日期
+        run: |
+          set -euo pipefail
+          DATE=$(python -c "import json;print(json.load(open('meta.json'))['date'])")
+          TODAY=$(TZ=Asia/Shanghai date +%F)
+          echo "数据日期 $DATE / 今天 $TODAY"
+          if [ "$DATE" != "$TODAY" ]; then
+            echo "::warning::上游尚未更新到 $TODAY，本次跳过发布"
+            exit 1
           fi
 
       - name: 上传到 R2
