@@ -9,17 +9,17 @@
 """
 
 import argparse
-import glob
 import json
-import os
+import subprocess
 import sys
-import time
-import urllib.request
 from datetime import datetime
 
 from PIL import Image, ImageDraw, ImageFont
 
-FONT_ROOTS = ["/usr/share/fonts", "/usr/local/share/fonts"]
+import fontkit
+
+FONT_PATH = "/usr/share/fonts/opentype/noto/NotoSansCJK-{}.ttc"
+FONT_INDEX = 2  # Noto Sans CJK SC
 
 API = "https://api.camzy.uno/v2/60s"
 
@@ -37,70 +37,21 @@ CW = W - M * 2
 WEEK = ["日", "一", "二", "三", "四", "五", "六"]
 
 
-_FONT_CACHE = {}
-
-
-def _find_font(weight):
-    if weight in _FONT_CACHE:
-        return _FONT_CACHE[weight]
-    pats = [
-        f"**/NotoSansCJK*{weight}*.ttc",
-        f"**/NotoSansCJK*{weight}*.otf",
-        f"**/NotoSansSC*{weight}*.otf",
-        f"**/NotoSansCJK*{weight}*.ttf",
-    ]
-    fallback = []
-    for root in FONT_ROOTS:
-        for pat in pats:
-            hits = sorted(glob.glob(os.path.join(root, pat), recursive=True))
-            if hits:
-                _FONT_CACHE[weight] = hits[0]
-                return hits[0]
-    for root in FONT_ROOTS:
-        fallback += glob.glob(os.path.join(root, "**/*NotoSansCJK*.ttc"), recursive=True)
-        fallback += glob.glob(os.path.join(root, "**/*NotoSansCJK*.otf"), recursive=True)
-    if fallback:
-        _FONT_CACHE[weight] = sorted(fallback)[0]
-        return _FONT_CACHE[weight]
-    raise RuntimeError(
-        "找不到中文字体，请安装 fonts-noto-cjk：sudo apt-get install -y fonts-noto-cjk"
-    )
-
-
 def font(weight, size):
-    path = _find_font(weight)
-    for index in (2, 0):
-        try:
-            return ImageFont.truetype(path, size, index=index)
-        except OSError:
-            continue
-    raise RuntimeError(f"字体加载失败: {path}")
+    return fontkit.hand(size, scale=1.12)
 
 
 def fetch(date=None):
-    url = API + (f"?date={date}" if date else "")
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-                          "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-            "Accept": "application/json",
-        },
-    )
-    last_err = None
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                raw = resp.read().decode("utf-8", "replace")
-            payload = json.loads(raw)
-            if payload.get("code") != 200:
-                sys.exit(f"接口返回异常: {payload.get('message')}")
-            return payload["data"]
-        except Exception as e:  # noqa: BLE001
-            last_err = f"{type(e).__name__}: {e}"
-            if attempt < 2:
-                time.sleep(3)
-    sys.exit(f"拉取数据失败: {last_err}（URL: {url}）")
+    url = API
+    if date:
+        url += f"?date={date}"
+    raw = subprocess.run(
+        ["curl", "-sL", "--max-time", "30", url], capture_output=True, text=True
+    ).stdout
+    payload = json.loads(raw)
+    if payload.get("code") != 200:
+        sys.exit(f"接口返回异常: {payload.get('message')}")
+    return payload["data"]
 
 
 def wrap(text, f, max_w):
