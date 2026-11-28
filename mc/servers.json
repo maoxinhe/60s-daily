@@ -15,6 +15,13 @@
       "host": "mc.pvpwars.net",
       "port": 25565,
       "note": "示例：小游戏服"
+    },
+    {
+      "id": "2b2t",
+      "title": "2B2T",
+      "host": "2b2t.xin",
+      "port": 25565,
+      "note": "国内 2b2t 服务器"
     }
   ]
 }
