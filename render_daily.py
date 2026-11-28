@@ -10,8 +10,9 @@
 
 import argparse
 import json
-import subprocess
 import sys
+import time
+import urllib.request
 from datetime import datetime
 
 from PIL import Image, ImageDraw, ImageFont
@@ -40,16 +41,29 @@ def font(weight, size):
 
 
 def fetch(date=None):
-    url = API
-    if date:
-        url += f"?date={date}"
-    raw = subprocess.run(
-        ["curl", "-sL", "--max-time", "30", url], capture_output=True, text=True
-    ).stdout
-    payload = json.loads(raw)
-    if payload.get("code") != 200:
-        sys.exit(f"接口返回异常: {payload.get('message')}")
-    return payload["data"]
+    url = API + (f"?date={date}" if date else "")
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+                          "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept": "application/json",
+        },
+    )
+    last_err = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                raw = resp.read().decode("utf-8", "replace")
+            payload = json.loads(raw)
+            if payload.get("code") != 200:
+                sys.exit(f"接口返回异常: {payload.get('message')}")
+            return payload["data"]
+        except Exception as e:  # noqa: BLE001
+            last_err = f"{type(e).__name__}: {e}"
+            if attempt < 2:
+                time.sleep(3)
+    sys.exit(f"拉取数据失败: {last_err}（URL: {url}）")
 
 
 def wrap(text, f, max_w):
