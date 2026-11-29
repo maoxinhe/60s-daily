@@ -2,7 +2,8 @@ name: daily-image
 
 on:
   schedule:
-    # UTC 01:30 = 北京时间 09:30（上游日报最晚 10 点更新）
+    # 北京时间 07:40 出图，赶在 8 点群推送之前；09:30 再兜底一次（上游若晚更新）
+    - cron: "40 23 * * *"
     - cron: "30 1 * * *"
   workflow_dispatch:
     inputs:
@@ -35,10 +36,12 @@ jobs:
           INPUT_DATE: ${{ github.event.inputs.date }}
         run: |
           set -euo pipefail
+          # 定时任务一律用北京时间的「今天」，runner 是 UTC，不能靠 now()
+          BJ_DATE=$(TZ=Asia/Shanghai date +%F)
           if [ -n "${INPUT_DATE:-}" ]; then
             python render_daily.py --date "$INPUT_DATE" --out out.png --meta meta.json
           else
-            python render_daily.py --out out.png --meta meta.json
+            python render_daily.py --date "$BJ_DATE" --out out.png --meta meta.json
           fi
 
       - name: 校验日期
