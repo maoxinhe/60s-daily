@@ -34,6 +34,7 @@ jobs:
       - name: 渲染长图
         env:
           INPUT_DATE: ${{ github.event.inputs.date }}
+          API_KEY: ${{ secrets.CAMZY_API_KEY }}
         run: |
           set -euo pipefail
           # 定时任务一律用北京时间的「今天」，runner 是 UTC，不能靠 now()

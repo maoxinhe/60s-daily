@@ -13,6 +13,7 @@ import json
 import subprocess
 import sys
 import time
+import os
 import urllib.request
 import http.client
 from datetime import datetime
@@ -24,7 +25,8 @@ import fontkit
 FONT_PATH = "/usr/share/fonts/opentype/noto/NotoSansCJK-{}.ttc"
 FONT_INDEX = 2  # Noto Sans CJK SC
 
-API = "https://api.camzy.uno/v2/60s"
+# 默认直连开源上游；自建网关需要 Key，Action 里用 DAILY_API 覆盖
+API = os.environ.get("DAILY_API", "https://60s.viki.moe/v2/60s")
 
 BG = "#FBF8F4"
 BORDER = "#EDE6DE"
@@ -55,6 +57,8 @@ def fetch(date=None):
                     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
                     "Accept": "application/json",
                     "Accept-Encoding": "identity",
+                    # 网关已全局鉴权，取数必须带 Key（由 workflow 的 secret 注入）
+                    **({"X-API-Key": os.environ["API_KEY"]} if os.environ.get("API_KEY") else {}),
                 },
             )
             with urllib.request.urlopen(req, timeout=40) as resp:
